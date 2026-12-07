@@ -1,0 +1,17 @@
+# Build artifacts
+build/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exe
+
+# Local runtime config
+zFade.ini
+*.tmp
+
+# IDE / OS
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store
