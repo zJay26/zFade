@@ -22,7 +22,8 @@ enum TrayMenuCmd : UINT {
     IDM_SETTINGS = 40009,
     IDM_OPEN_CONFIG_DIR = 40010,
     IDM_ABOUT = 40011,
-    IDM_EXIT = 40012
+    IDM_EXIT = 40012,
+    IDM_STARTUP = 40013
 };
 
 enum class TrayIconKind {

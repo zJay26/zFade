@@ -73,7 +73,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
-        return TRUE;
+        return DefWindowProcW(hwnd, msg, wp, lp);
     }
 
     auto* app = reinterpret_cast<AppContext*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -147,7 +147,16 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case IDM_RESET_TIMER:
                     if (app->engine) app->engine->ResetWorkTimer();
                     return 0;
+                case IDM_STARTUP: {
+                    bool next = !ConfigManager::IsRunAtStartupEnabled();
+                    if (ConfigManager::SetRunAtStartup(next)) {
+                        app->config.runAtStartup = next;
+                        ConfigManager::Save(app->config, app->stats);
+                    }
+                    return 0;
+                }
                 case IDM_SETTINGS:
+                    app->config.runAtStartup = ConfigManager::IsRunAtStartupEnabled();
                     app->settingsDlg.Show(hwnd, app->config);
                     return 0;
                 case IDM_OPEN_CONFIG_DIR: {

@@ -756,7 +756,7 @@ LRESULT CALLBACK OverlayManager::OverlayWndProc(HWND hwnd, UINT msg, WPARAM wp, 
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
-        return TRUE;
+        return DefWindowProcW(hwnd, msg, wp, lp);
     }
 
     auto* m = reinterpret_cast<MonitorOverlay*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));

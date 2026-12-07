@@ -193,6 +193,9 @@ HWND SettingsDialog::FindCtrl(int id) const {
 HWND SettingsDialog::AddCtrl(const wchar_t* cls, const wchar_t* text, DWORD style, DWORD exStyle,
                              int x, int y, int w, int h, int id, int tabGroup) {
     HWND parent = (tabGroup >= 0 && tabGroup < 3 && m_tabPages[tabGroup]) ? m_tabPages[tabGroup] : m_hwnd;
+    if ((style & BS_TYPEMASK) == BS_GROUPBOX && wcscmp(cls, L"BUTTON") == 0) {
+        exStyle |= WS_EX_TRANSPARENT;
+    }
     HWND ctrl = CreateWindowExW(
         exStyle, cls, text, WS_CHILD | WS_VISIBLE | style,
         S(x), S(y), S(w), S(h),
@@ -286,11 +289,11 @@ void SettingsDialog::BuildUI() {
     for (int t = 0; t < 3; ++t) {
         m_tabPages[t] = CreateWindowExW(
             WS_EX_CONTROLPARENT, kTabPageClassName, L"",
-            WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
+            WS_CHILD | WS_CLIPSIBLINGS,
             tabRc.left, tabRc.top,
             tabRc.right - tabRc.left, tabRc.bottom - tabRc.top,
             m_hwnd, nullptr, m_hInst, this);
-        EnableThemeDialogTexture(m_tabPages[t], ETDT_ENABLETAB);
+        SetWindowPos(m_tabPages[t], HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     // Coordinates inside each tab page are relative to page top-left (approx 548 x 448 at 96 DPI)
@@ -522,7 +525,13 @@ void SettingsDialog::SwitchTab(int tabIdx) {
     TabCtrl_SetCurSel(m_hTab, tabIdx);
     for (int t = 0; t < 3; ++t) {
         if (m_tabPages[t]) {
-            ShowWindow(m_tabPages[t], (t == tabIdx) ? SW_SHOW : SW_HIDE);
+            if (t == tabIdx) {
+                SetWindowPos(m_tabPages[t], HWND_TOP, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                RedrawWindow(m_tabPages[t], nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            } else {
+                ShowWindow(m_tabPages[t], SW_HIDE);
+            }
         }
     }
 }
@@ -750,7 +759,7 @@ LRESULT CALLBACK SettingsDialog::TabPageProc(HWND hwnd, UINT msg, WPARAM wp, LPA
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
-        return TRUE;
+        return DefWindowProcW(hwnd, msg, wp, lp);
     }
     auto* self = reinterpret_cast<SettingsDialog*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (self) {
@@ -781,7 +790,7 @@ LRESULT CALLBACK SettingsDialog::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         auto* self = reinterpret_cast<SettingsDialog*>(cs->lpCreateParams);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         self->m_hwnd = hwnd;
-        return TRUE;
+        return DefWindowProcW(hwnd, msg, wp, lp);
     }
     auto* self = reinterpret_cast<SettingsDialog*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (self) {

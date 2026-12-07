@@ -166,6 +166,8 @@ void TrayManager::ShowContextMenu(HWND mainHwnd, const FadeEngine& engine) {
     }
 
     AppendMenuW(hMenu, MF_STRING, IDM_RESET_TIMER, L"重置当前工作计时");
+    UINT startupFlags = MF_STRING | (ConfigManager::IsRunAtStartupEnabled() ? MF_CHECKED : MF_UNCHECKED);
+    AppendMenuW(hMenu, startupFlags, IDM_STARTUP, L"开机自动启动");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING, IDM_SETTINGS, L"设置...");
     AppendMenuW(hMenu, MF_STRING, IDM_OPEN_CONFIG_DIR, L"打开配置所在目录");
