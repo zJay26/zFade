@@ -1,0 +1,60 @@
+name: Bug 报告 / Bug report
+description: 报告一个能够复现的软件问题
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量提供清晰的系统环境与复现步骤；安全问题请使用 Private Vulnerability Reporting。
+  - type: input
+    id: version
+    attributes:
+      label: zFade 版本
+      placeholder: 例如 v1.0.1
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本与显示器配置
+      placeholder: 例如 Windows 11 24H2 x64，双屏 4K 150% + 1080p 100%
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开设置……
+        2. 修改……
+        3. 触发遮罩后……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充信息（可选）
+      description: 可附上脱敏后的 zFade.ini 配置片段或截图。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已经搜索过现有 Issue。
+          required: true
+        - label: 提交内容中不包含隐私图片路径或敏感信息。
+          required: true
