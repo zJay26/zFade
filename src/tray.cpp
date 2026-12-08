@@ -1,5 +1,6 @@
 #include "tray.h"
 #include "engine.h"
+#include "../res/resource.h"
 #include <gdiplus.h>
 #include <algorithm>
 
@@ -11,68 +12,54 @@ TrayManager::~TrayManager() {
     Shutdown();
 }
 
-HICON TrayManager::CreateVectorIcon(TrayIconKind kind, int sizePx) {
+HICON TrayManager::CreateStatusIcon(TrayIconKind kind, int sizePx) {
+    if (kind == TrayIconKind::Active) {
+        return static_cast<HICON>(LoadImageW(
+            GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_ZFADE),
+            IMAGE_ICON, sizePx, sizePx, LR_DEFAULTCOLOR));
+    }
+
     Bitmap bmp(sizePx, sizePx, PixelFormat32bppARGB);
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
     g.Clear(Color(0, 0, 0, 0));
+    const REAL scale = static_cast<REAL>(sizePx) / 32.0f;
+    g.ScaleTransform(scale, scale);
 
-    REAL pad = (REAL)sizePx * 0.06f;
-    REAL d = (REAL)sizePx - pad * 2.0f;
+    const bool resting = kind == TrayIconKind::Resting;
+    SolidBrush tileColor(resting ? Color(14, 59, 87) : Color(53, 64, 75));
+    SolidBrush eyeColor(resting ? Color(132, 228, 242) : Color(171, 182, 194));
+    GraphicsPath tile;
+    tile.AddArc(1.25f, 1.50f, 13.0f, 13.0f, 180.0f, 90.0f);
+    tile.AddArc(17.75f, 1.50f, 13.0f, 13.0f, 270.0f, 90.0f);
+    tile.AddArc(17.75f, 17.50f, 13.0f, 13.0f, 0.0f, 90.0f);
+    tile.AddArc(1.25f, 17.50f, 13.0f, 13.0f, 90.0f, 90.0f);
+    tile.CloseFigure();
+    g.FillPath(&tileColor, &tile);
 
-    Color cTop, cBot;
-    if (kind == TrayIconKind::Active) {
-        cTop = Color(255, 42, 196, 114);
-        cBot = Color(255, 10, 122, 66);
-    } else if (kind == TrayIconKind::Resting) {
-        cTop = Color(255, 72, 224, 198);
-        cBot = Color(255, 16, 152, 138);
+    GraphicsPath eye;
+    eye.AddBezier(3.6f, 16.4f, 12.0f, 6.0f, 20.0f, 6.0f, 28.4f, 16.4f);
+    eye.AddBezier(28.4f, 16.4f, 20.0f, 26.5f, 12.0f, 26.5f, 3.6f, 16.4f);
+    eye.CloseFigure();
+    g.FillPath(&eyeColor, &eye);
+
+    const PointF z[] = {
+        {11.2f, 12.2f}, {21.8f, 12.2f}, {16.0f, 18.9f}, {22.2f, 18.9f},
+        {20.8f, 20.9f}, {10.3f, 20.9f}, {16.4f, 14.2f}, {10.0f, 14.2f},
+    };
+    g.FillPolygon(&tileColor, z, static_cast<INT>(std::size(z)));
+
+    // The badge shape distinguishes the states at 16 px and without color.
+    g.FillEllipse(&tileColor, 19.0f, 19.0f, 13.0f, 13.0f);
+    SolidBrush badge(resting ? Color(145, 232, 246) : Color(224, 231, 239));
+    g.FillEllipse(&badge, 20.0f, 20.0f, 11.5f, 11.5f);
+    if (resting) {
+        g.FillEllipse(&tileColor, 22.0f, 22.1f, 7.2f, 7.2f);
+        g.FillEllipse(&badge, 24.6f, 21.1f, 6.1f, 6.1f);
     } else {
-        cTop = Color(255, 148, 156, 164);
-        cBot = Color(255, 96, 103, 110);
-    }
-
-    LinearGradientBrush bgBrush(
-        PointF(0.0f, pad),
-        PointF(0.0f, pad + d),
-        cTop, cBot);
-    g.FillEllipse(&bgBrush, pad, pad, d, d);
-
-    // Subtle crisp outer rim
-    Pen rimPen(Color(90, 255, 255, 255), std::max(1.0f, sizePx * 0.04f));
-    g.DrawEllipse(&rimPen, pad + 0.5f, pad + 0.5f, d - 1.0f, d - 1.0f);
-
-    if (kind == TrayIconKind::Paused) {
-        // Two vertical white pause bars
-        SolidBrush white(Color(245, 255, 255, 255));
-        REAL bw = sizePx * 0.13f;
-        REAL bh = sizePx * 0.44f;
-        REAL by = (sizePx - bh) * 0.5f;
-        REAL gap = sizePx * 0.12f;
-        REAL x1 = sizePx * 0.5f - gap * 0.5f - bw;
-        REAL x2 = sizePx * 0.5f + gap * 0.5f;
-        g.FillRectangle(&white, x1, by, bw, bh);
-        g.FillRectangle(&white, x2, by, bw, bh);
-    } else if (kind == TrayIconKind::Resting) {
-        // Gentle open eye / glowing inner circle
-        Pen ringPen(Color(245, 255, 255, 255), std::max(1.8f, sizePx * 0.095f));
-        REAL inner = sizePx * 0.44f;
-        REAL off = (sizePx - inner) * 0.5f;
-        g.DrawEllipse(&ringPen, off, off, inner, inner);
-    } else {
-        // Stylized soft fading leaf / crescent arc (FadeTop homage)
-        Pen arcPen(Color(245, 255, 255, 255), std::max(1.8f, sizePx * 0.095f));
-        arcPen.SetStartCap(LineCapRound);
-        arcPen.SetEndCap(LineCapRound);
-        REAL r = sizePx * 0.50f;
-        REAL off = (sizePx - r) * 0.5f;
-        g.DrawArc(&arcPen, off, off, r, r, 210.0f, 220.0f);
-
-        // Soft glowing center dot
-        SolidBrush dot(Color(245, 255, 255, 255));
-        REAL ds = sizePx * 0.16f;
-        g.FillEllipse(&dot, (sizePx - ds) * 0.5f, (sizePx - ds) * 0.5f, ds, ds);
+        g.FillRectangle(&tileColor, 23.0f, 22.5f, 2.0f, 6.5f);
+        g.FillRectangle(&tileColor, 26.5f, 22.5f, 2.0f, 6.5f);
     }
 
     HICON hIcon = nullptr;
@@ -86,9 +73,9 @@ bool TrayManager::Initialize(HWND mainHwnd) {
     if (iconSize < 16) iconSize = 16;
     if (iconSize < 32) iconSize = 32; // Render crisp 32px icon so Windows scales down cleanly
 
-    m_iconActive = CreateVectorIcon(TrayIconKind::Active, iconSize);
-    m_iconPaused = CreateVectorIcon(TrayIconKind::Paused, iconSize);
-    m_iconResting = CreateVectorIcon(TrayIconKind::Resting, iconSize);
+    m_iconActive = CreateStatusIcon(TrayIconKind::Active, iconSize);
+    m_iconPaused = CreateStatusIcon(TrayIconKind::Paused, iconSize);
+    m_iconResting = CreateStatusIcon(TrayIconKind::Resting, iconSize);
 
     m_nid = {};
     m_nid.cbSize = sizeof(NOTIFYICONDATAW);

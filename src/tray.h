@@ -46,7 +46,7 @@ public:
     void UpdateStatus(TrayIconKind kind, const std::wstring& tooltip);
     void ShowContextMenu(HWND mainHwnd, const FadeEngine& engine);
 
-    static HICON CreateVectorIcon(TrayIconKind kind, int sizePx);
+    static HICON CreateStatusIcon(TrayIconKind kind, int sizePx);
 
 private:
     HWND m_hwnd = nullptr;

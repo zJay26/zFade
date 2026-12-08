@@ -102,7 +102,7 @@ SettingsDialog::~SettingsDialog() {
 
 bool SettingsDialog::Initialize(HINSTANCE hInst) {
     m_hInst = hInst;
-    m_hIcon = TrayManager::CreateVectorIcon(TrayIconKind::Active, 32);
+    m_hIcon = TrayManager::CreateStatusIcon(TrayIconKind::Active, 32);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
