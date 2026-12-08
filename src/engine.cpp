@@ -186,20 +186,9 @@ void FadeEngine::StartFadeIn(FadeTrigger trigger, const AppConfig* overrideCfg) 
     UpdateActiveConfigForRender(cfgToUse, true);
     m_overlay.ShowAll(0);
 
-    // Arm input dismissal cleanly:
-    // For manual/preview triggers (started by a mouse click), wait until mouse button is released
-    // plus a tiny settle period so releasing the click doesn't immediately close the preview.
-    if (trigger == FadeTrigger::Auto) {
-        LASTINPUTINFO lii{ sizeof(LASTINPUTINFO), 0 };
-        GetLastInputInfo(&lii);
-        m_baselineInputTime = lii.dwTime;
-        GetCursorPos(&m_fadeStartCursor);
-        m_lastCursor = m_fadeStartCursor;
-        m_inputArmed = true;
-    } else {
-        m_inputArmed = false;
-        m_mouseReleasedTick = 0;
-    }
+    // Input dismissal is only armed after fade-in finishes (upon entering Holding).
+    m_inputArmed = false;
+    m_mouseReleasedTick = 0;
 
     if (cfgToUse.soundEnabled && !cfgToUse.soundFile.empty() && trigger != FadeTrigger::Preview) {
         SoundPlayer::Play(cfgToUse.soundFile, cfgToUse.soundVolume);
@@ -386,13 +375,9 @@ UINT FadeEngine::Tick() {
     }
 
     // --- State: FadingIn ---
+    // Ignore keyboard/mouse input while fading in so the fade-in animation always completes smoothly.
+    // Dismissal input is armed only after fade-in finishes and enters Holding.
     if (m_state == FadeState::FadingIn) {
-        if (CheckUserDismissInput(now)) {
-            // Dismissed during fade-in -> unconditionally reset timer if not preview!
-            BeginFadeOut(m_trigger != FadeTrigger::Preview);
-            return 16;
-        }
-
         double durationMs = m_activeRenderCfg.fadeInSec * 1000.0;
         if (durationMs < 100.0) durationMs = 100.0;
         double t = (double)(now - m_fadeAnimStartTick) / durationMs;
@@ -401,6 +386,20 @@ UINT FadeEngine::Tick() {
             m_currentAlpha = m_targetAlpha;
             m_overlay.SetAlpha((BYTE)std::round(m_currentAlpha));
             m_state = FadeState::Holding;
+
+            bool btnDown = ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) ||
+                           ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0);
+            if (m_trigger != FadeTrigger::Auto && btnDown) {
+                m_inputArmed = false;
+                m_mouseReleasedTick = 0;
+            } else {
+                LASTINPUTINFO lii{ sizeof(LASTINPUTINFO), 0 };
+                GetLastInputInfo(&lii);
+                m_baselineInputTime = lii.dwTime;
+                GetCursorPos(&m_fadeStartCursor);
+                m_lastCursor = m_fadeStartCursor;
+                m_inputArmed = true;
+            }
             NotifyChanged();
         } else {
             // Smooth cubic ease-in-out curve for gentle FadeTop feel
