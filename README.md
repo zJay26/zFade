@@ -15,9 +15,9 @@
 <p align="center">zFade 是一款面向 Windows 的免费开源原生护眼休息提醒工具：单文件约 550 KB、零外部依赖，复刻经典 FadeTop 的平滑渐隐体验，并补齐了计时彻底重置与遮罩内容自由定制。</p>
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/latest"><img src="https://img.shields.io/github/v/release/zJay26/zFade?style=flat-square&label=版本" alt="最新版本" /></a>
-  <a href="https://github.com/zJay26/zFade/releases"><img src="https://img.shields.io/github/downloads/zJay26/zFade/total?style=flat-square&label=下载" alt="下载次数" /></a>
-  <a href="#下载"><img src="https://img.shields.io/badge/平台-Windows_10%2F11_x64-063B43?style=flat-square" alt="Windows 10/11 x64" /></a>
+  <a href="https://github.com/zJay26/zFade/releases/latest"><img src="https://img.shields.io/github/v/release/zJay26/zFade?style=flat-square&label=%E7%89%88%E6%9C%AC" alt="最新版本" /></a>
+  <a href="https://github.com/zJay26/zFade/releases"><img src="https://img.shields.io/github/downloads/zJay26/zFade/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD" alt="下载次数" /></a>
+  <a href="#下载"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows_10%2F11_x64-063B43?style=flat-square" alt="Windows 10/11 x64" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/zJay26/zFade?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -74,7 +74,7 @@
 
 <p align="center">
   <a href="https://github.com/zJay26/zFade/releases/download/v1.0.1/zFade.exe">
-    <img src="https://img.shields.io/badge/下载_zFade_单文件版-063B43?style=for-the-badge&logo=windows&logoColor=white" alt="下载 zFade 单文件版" />
+    <img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD_zFade_%E5%8D%95%E6%96%87%E4%BB%B6%E7%89%88-063B43?style=for-the-badge&logo=windows&logoColor=white" alt="下载 zFade 单文件版" />
   </a>
 </p>
 
