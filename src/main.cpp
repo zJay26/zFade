@@ -166,7 +166,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 case IDM_ABOUT: {
                     std::wstring msgText =
-                        L"zFade 1.0  by zJay\n"
+                        L"zFade 1.0.1  by zJay\n"
                         L"轻量级 Windows 原生单文件护眼渐隐休息提醒工具\n\n"
                         L"复刻经典软件 FadeTop 的平滑渐隐体验，并针对以下两点进行增强：\n"
                         L"• 任意键鼠操作关闭遮罩后一律立即重置完整工作计时，不再短时间内重复弹出\n"
