@@ -4,6 +4,11 @@ All notable changes to **zFade** are documented in this file.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-11
+
+### Fixed
+- 遮罩显示、渐入或渐出时，左键点击托盘图标会立即隐藏遮罩。
+
 ## [1.0.1] - 2026-12-08
 
 ### Changed

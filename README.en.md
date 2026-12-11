@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.1/zFade.exe"><strong>Download for Windows</strong></a>
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe"><strong>Download for Windows</strong></a>
   ·
   <a href="#demo">Demo</a>
   ·
@@ -32,7 +32,7 @@
 </p>
 
 > [!WARNING]
-> The `v1.0.1` Windows executable is not commercially code-signed. Windows may show an “Unknown publisher” or SmartScreen warning. Download only from this repository's Releases page and verify the SHA-256 hash published there; see [First launch on Windows](#first-launch-on-windows).
+> The `v1.0.2` Windows executable is not commercially code-signed. Windows may show an “Unknown publisher” or SmartScreen warning. Download only from this repository's Releases page and verify the SHA-256 hash published there; see [First launch on Windows](#first-launch-on-windows).
 
 ## The problems zFade is built for
 
@@ -70,15 +70,15 @@
 
 ## Download
 
-Current version: `1.0.1`. Supported platform: Windows 10/11 x64 (portable single-file `.exe`).
+Current version: `1.0.2`. Supported platform: Windows 10/11 x64 (portable single-file `.exe`).
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.1/zFade.exe">
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe">
     <img src="https://img.shields.io/badge/Download_zFade_for_Windows-063B43?style=for-the-badge&logo=windows&logoColor=white" alt="Download zFade for Windows" />
   </a>
 </p>
 
-- [Read v1.0.1 release notes & SHA-256 checksum](https://github.com/zJay26/zFade/releases/tag/v1.0.1)
+- [Read v1.0.2 release notes & SHA-256 checksum](https://github.com/zJay26/zFade/releases/tag/v1.0.2)
 - [Browse all releases](https://github.com/zJay26/zFade/releases)
 - [Read CHANGELOG.md](./CHANGELOG.md)
 
@@ -108,6 +108,10 @@ Current version: `1.0.1`. Supported platform: Windows 10/11 x64 (portable single
 - **Flexible appearance:** Max opacity (10%–100%), color pickers, subtle text drop shadow, and background images (JPG / PNG / BMP / GIF with Fill / Fit / Stretch / Tile / Center and random folder cycling).
 - **Smart idle & fullscreen awareness:** Pauses automatically during fullscreen games, videos, and presentations; resets automatically after idle timeout, workstation lock, or sleep/resume; supports 3 multi-monitor display modes.
 - **Portable & tray-first:** Left-click tray icon to show/hide overlay; right-click for auto-fade toggle, temporary pause, timer reset, launch at startup, and settings.
+
+### What is new in v1.0.2
+
+- Left-click the tray icon to hide the overlay immediately, including while it is fading in or out.
 
 ### What is new in v1.0.1
 

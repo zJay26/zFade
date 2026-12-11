@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.1/zFade.exe"><strong>下载 Windows 单文件版</strong></a>
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe"><strong>下载 Windows 单文件版</strong></a>
   ·
   <a href="#demo">Demo</a>
   ·
@@ -32,7 +32,7 @@
 </p>
 
 > [!WARNING]
-> `v1.0.1` 的可执行文件尚未进行商业代码签名，Windows 可能显示“未知发布者”或 SmartScreen 提示。请只从本仓库 Releases 下载，并用同一页面的 SHA-256 校验值核对文件；详情见[首次运行说明](#windows-首次运行提示)。
+> `v1.0.2` 的可执行文件尚未进行商业代码签名，Windows 可能显示“未知发布者”或 SmartScreen 提示。请只从本仓库 Releases 下载，并用同一页面的 SHA-256 校验值核对文件；详情见[首次运行说明](#windows-首次运行提示)。
 
 ## zFade 解决什么麻烦
 
@@ -70,15 +70,15 @@
 
 ## 下载
 
-当前版本：`1.0.1`，支持 Windows 10/11 x64，绿色单文件免安装。
+当前版本：`1.0.2`，支持 Windows 10/11 x64，绿色单文件免安装。
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.1/zFade.exe">
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe">
     <img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD_zFade_%E5%8D%95%E6%96%87%E4%BB%B6%E7%89%88-063B43?style=for-the-badge&logo=windows&logoColor=white" alt="下载 zFade 单文件版" />
   </a>
 </p>
 
-- [查看 v1.0.1 版本说明与 SHA-256 校验值](https://github.com/zJay26/zFade/releases/tag/v1.0.1)
+- [查看 v1.0.2 版本说明与 SHA-256 校验值](https://github.com/zJay26/zFade/releases/tag/v1.0.2)
 - [浏览全部历史版本](https://github.com/zJay26/zFade/releases)
 - [查看更新日志 CHANGELOG.md](./CHANGELOG.md)
 
@@ -108,6 +108,10 @@
 - **视觉与背景自定义**：最大不透明度（10%–100%）、前景/背景色拾色器、文字柔和阴影、背景图片（JPG / PNG / BMP / GIF，填充 / 适应 / 拉伸 / 平铺 / 居中，支持同目录随机换图）。
 - **多场景免打扰**：自动识别游戏、全屏视频与演示文稿；支持多显示器显示策略（全屏显示内容 / 仅主屏显示内容 / 仅主屏遮罩）；离开满指定时长、锁屏或休眠唤醒自动重置计时。
 - **便携与托盘控制**：左键点击托盘图标立即显示/隐藏遮罩；右键菜单快速切换自动提醒、临时暂停、重置计时、开机自启与打开设置。
+
+### v1.0.2 有什么新变化
+
+- 遮罩显示、渐入或渐出时，左键点击托盘图标会立即隐藏遮罩。
 
 ### v1.0.1 有什么新变化
 

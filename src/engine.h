@@ -33,6 +33,7 @@ public:
 
     // User actions
     void ToggleManualFade();
+    void ToggleFadeFromTray();
     void StartPreview(const AppConfig& previewCfg);
     void StopOverlayImmediate();
     void ResetWorkTimer();
@@ -61,8 +62,10 @@ public:
     std::function<void()> onStateOrIconChanged;
 
 private:
+    enum class Dismissal { Animated, Immediate };
+
     void StartFadeIn(FadeTrigger trigger, const AppConfig* overrideCfg);
-    void BeginFadeOut(bool countAndReset);
+    void DismissOverlay(bool countAndReset, Dismissal dismissal = Dismissal::Animated);
     bool CheckUserDismissInput(ULONGLONG now);
     bool IsFullscreenAppActive() const;
     void UpdateActiveConfigForRender(const AppConfig& renderCfg, bool pickNewMedia);

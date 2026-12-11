@@ -54,7 +54,7 @@ void FadeEngine::PauseForMinutes(int minutes) {
     m_sessionStarted = false;
     m_overtimeStartTick = 0;
     if (m_state == FadeState::FadingIn || m_state == FadeState::Holding) {
-        BeginFadeOut(false);
+        DismissOverlay(false);
     }
     NotifyChanged();
 }
@@ -69,7 +69,7 @@ void FadeEngine::PauseUntilMidnight() {
     m_sessionStarted = false;
     m_overtimeStartTick = 0;
     if (m_state == FadeState::FadingIn || m_state == FadeState::Holding) {
-        BeginFadeOut(false);
+        DismissOverlay(false);
     }
     NotifyChanged();
 }
@@ -143,10 +143,19 @@ void FadeEngine::OnConfigChanged() {
 
 void FadeEngine::ToggleManualFade() {
     if (m_state == FadeState::FadingIn || m_state == FadeState::Holding) {
-        // Clicking tray icon while visible hides it; if it was an auto break, also reset timer.
-        BeginFadeOut(m_trigger == FadeTrigger::Auto);
+        DismissOverlay(m_trigger == FadeTrigger::Auto);
     } else {
         StartFadeIn(FadeTrigger::Manual, nullptr);
+    }
+}
+
+void FadeEngine::ToggleFadeFromTray() {
+    if (m_state == FadeState::Hidden) {
+        StartFadeIn(FadeTrigger::Manual, nullptr);
+    } else {
+        // A fade-out in progress has already handled the break and timer.
+        const bool countAndReset = m_state != FadeState::FadingOut && m_trigger == FadeTrigger::Auto;
+        DismissOverlay(countAndReset, Dismissal::Immediate);
     }
 }
 
@@ -198,16 +207,16 @@ void FadeEngine::StartFadeIn(FadeTrigger trigger, const AppConfig* overrideCfg) 
     NotifyChanged();
 }
 
-void FadeEngine::BeginFadeOut(bool countAndReset) {
+void FadeEngine::DismissOverlay(bool countAndReset, Dismissal dismissal) {
     ULONGLONG now = GetTickCount64();
+    const bool recordBreak = countAndReset && m_trigger == FadeTrigger::Auto;
 
     if (countAndReset) {
         // Record Health Index stat for automatic breaks (if user displays Health Index)
-        if (m_trigger == FadeTrigger::Auto) {
+        if (recordBreak) {
             ULONGLONG restedSec = (now >= m_breakStartTick) ? (now - m_breakStartTick) / 1000ULL : 0;
             bool validBreak = (restedSec >= (ULONGLONG)m_cfg.validBreakSec);
             m_stats.RecordBreak(validBreak);
-            ConfigManager::Save(m_cfg, m_stats);
         }
 
         // KEY REQUIREMENT #1:
@@ -220,18 +229,19 @@ void FadeEngine::BeginFadeOut(bool countAndReset) {
         m_fullscreenBlocked = false;
     }
 
-    SoundPlayer::Stop();
-
-    m_fadeOutStartAlpha = m_currentAlpha;
-    m_fadeAnimStartTick = now;
-    if (m_fadeOutStartAlpha <= 1.0) {
-        m_overlay.HideAll();
-        m_currentAlpha = 0.0;
-        m_state = FadeState::Hidden;
+    if (dismissal == Dismissal::Immediate || m_currentAlpha <= 1.0) {
+        StopOverlayImmediate();
     } else {
+        SoundPlayer::Stop();
+        m_fadeOutStartAlpha = m_currentAlpha;
+        m_fadeAnimStartTick = now;
         m_state = FadeState::FadingOut;
+        NotifyChanged();
     }
-    NotifyChanged();
+
+    if (recordBreak) {
+        ConfigManager::Save(m_cfg, m_stats);
+    }
 }
 
 bool FadeEngine::CheckUserDismissInput(ULONGLONG now) {
@@ -418,7 +428,7 @@ UINT FadeEngine::Tick() {
     // --- State: Holding ---
     if (m_state == FadeState::Holding) {
         if (CheckUserDismissInput(now)) {
-            BeginFadeOut(m_trigger != FadeTrigger::Preview);
+            DismissOverlay(m_trigger != FadeTrigger::Preview);
             return 16;
         }
 
