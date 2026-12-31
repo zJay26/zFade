@@ -20,6 +20,7 @@ void AppConfig::Clamp() {
     validBreakSec = clampInt(validBreakSec, 5, 300);
     fadeInSec = clampDbl(fadeInSec, 0.2, 15.0);
     fadeOutSec = clampDbl(fadeOutSec, 0.1, 5.0);
+    if (reminderMode != ReminderMode::Corner) reminderMode = ReminderMode::Fullscreen;
     multiMonitorMode = clampInt(multiMonitorMode, 0, 2);
 
     maxOpacity = clampInt(maxOpacity, 10, 100);
@@ -254,6 +255,7 @@ bool ConfigManager::Load(AppConfig& cfg, AppStats& stats) {
             else if (key == "auto_block_fullscreen") cfg.autoBlockFullscreen = asBool();
             else if (key == "fade_in_sec") cfg.fadeInSec = asDbl(cfg.fadeInSec);
             else if (key == "fade_out_sec") cfg.fadeOutSec = asDbl(cfg.fadeOutSec);
+            else if (key == "reminder_mode") cfg.reminderMode = ParseReminderMode(val);
             else if (key == "multi_monitor_mode") cfg.multiMonitorMode = asInt(cfg.multiMonitorMode);
         } else if (section == "Appearance") {
             if (key == "max_opacity") cfg.maxOpacity = asInt(cfg.maxOpacity);
@@ -333,6 +335,7 @@ bool ConfigManager::Save(const AppConfig& cfgIn, const AppStats& stats) {
     out << "auto_block_fullscreen=" << (cfg.autoBlockFullscreen ? 1 : 0) << "\r\n";
     out << "fade_in_sec=" << fmtDbl(cfg.fadeInSec) << "\r\n";
     out << "fade_out_sec=" << fmtDbl(cfg.fadeOutSec) << "\r\n";
+    out << "reminder_mode=" << static_cast<int>(cfg.reminderMode) << "\r\n";
     out << "multi_monitor_mode=" << cfg.multiMonitorMode << "\r\n\r\n";
 
     out << "[Appearance]\r\n";

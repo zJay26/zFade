@@ -128,15 +128,25 @@ void FadeEngine::OnPowerResume() {
     NotifyChanged();
 }
 
+void FadeEngine::OnDisplayChanged() {
+    if (m_state == FadeState::Hidden) return;
+    // Preserve unsaved preview settings, random media, elapsed time and animation phase.
+    UpdateActiveConfigForRender(m_activeRenderCfg, false);
+}
+
 void FadeEngine::OnConfigChanged() {
-    m_activeRenderCfg = m_cfg;
     ULONGLONG maxWorkMs = (ULONGLONG)m_cfg.activityTimeoutMin * 60000ULL;
     if (m_activeElapsedMs > maxWorkMs) {
         m_activeElapsedMs = maxWorkMs;
     }
     if (m_state == FadeState::FadingIn || m_state == FadeState::Holding) {
         m_targetAlpha = (m_cfg.maxOpacity * 255.0) / 100.0;
-        UpdateActiveConfigForRender(m_cfg, false);
+        if (m_state == FadeState::Holding) m_currentAlpha = m_targetAlpha;
+        const bool mediaChanged = m_activeRenderCfg.customText != m_cfg.customText ||
+            m_activeRenderCfg.randomTextLine != m_cfg.randomTextLine ||
+            m_activeRenderCfg.bgImagePath != m_cfg.bgImagePath ||
+            m_activeRenderCfg.bgRandomImage != m_cfg.bgRandomImage;
+        UpdateActiveConfigForRender(m_cfg, mediaChanged);
     }
     NotifyChanged();
 }
@@ -172,12 +182,14 @@ void FadeEngine::StopOverlayImmediate() {
 }
 
 void FadeEngine::UpdateActiveConfigForRender(const AppConfig& renderCfg, bool pickNewMedia) {
-    m_activeRenderCfg = renderCfg;
+    if (&renderCfg != &m_activeRenderCfg) m_activeRenderCfg = renderCfg;
     m_overlay.PrepareSession(m_activeRenderCfg, m_stats, pickNewMedia);
     m_overlay.RenderContent(m_activeRenderCfg, m_stats, GetBreakElapsedSeconds());
+    m_overlay.ShowAll(static_cast<BYTE>(std::round(m_currentAlpha)));
 }
 
 void FadeEngine::StartFadeIn(FadeTrigger trigger, const AppConfig* overrideCfg) {
+    if (m_state != FadeState::Hidden) SoundPlayer::Stop();
     m_trigger = trigger;
     const AppConfig& cfgToUse = overrideCfg ? *overrideCfg : m_cfg;
 
@@ -193,7 +205,6 @@ void FadeEngine::StartFadeIn(FadeTrigger trigger, const AppConfig* overrideCfg) 
 
     // Prepare windows and initial frame
     UpdateActiveConfigForRender(cfgToUse, true);
-    m_overlay.ShowAll(0);
 
     // Input dismissal is only armed after fade-in finishes (upon entering Holding).
     m_inputArmed = false;
@@ -549,8 +560,8 @@ int FadeEngine::GetRemainingWorkSeconds() const {
 }
 
 int FadeEngine::GetBreakElapsedSeconds() const {
-    if (m_state != FadeState::FadingIn && m_state != FadeState::Holding) return 0;
-    ULONGLONG now = GetTickCount64();
+    if (m_state == FadeState::Hidden) return 0;
+    ULONGLONG now = m_state == FadeState::FadingOut ? m_fadeAnimStartTick : GetTickCount64();
     return (now >= m_breakStartTick) ? (int)((now - m_breakStartTick) / 1000ULL) : 0;
 }
 
@@ -562,7 +573,7 @@ std::wstring FadeEngine::GetTooltipText() const {
         return buf;
     }
     if (!m_cfg.autoFadeEnabled) {
-        return L"zFade - 自动提醒已关闭\n左键预览遮罩，右键打开菜单";
+        return L"zFade - 自动提醒已关闭\n左键显示提醒，右键打开菜单";
     }
     if (m_tempPaused) {
         if (m_pauseUntilMidnight) {

@@ -50,6 +50,7 @@ public:
     void OnSessionLock(bool locked);
     void OnPowerResume();
     void OnConfigChanged();
+    void OnDisplayChanged();
 
     // Status queries (for tray icon & tooltip)
     FadeState GetState() const { return m_state; }

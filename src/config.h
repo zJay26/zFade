@@ -6,13 +6,7 @@
 #include <windows.h>
 #include <string>
 #include <vector>
-
-// Multi-monitor behavior modes
-enum MultiMonitorMode {
-    MM_ALL_WITH_CONTENT = 0,     // Fade all monitors, draw content on all
-    MM_ALL_PRIMARY_CONTENT = 1,  // Fade all monitors, draw content on primary only
-    MM_PRIMARY_ONLY = 2          // Only fade primary monitor
-};
+#include "reminder.h"
 
 // Background image fit modes (matches FadeTop)
 enum BgImageMode {
@@ -53,6 +47,7 @@ struct AppConfig {
     bool autoBlockFullscreen = true; // Pause auto-fade when fullscreen app runs
     double fadeInSec = 3.0;          // Smooth fade-in duration (seconds)
     double fadeOutSec = 0.6;         // Smooth fade-out duration (seconds)
+    ReminderMode reminderMode = ReminderMode::Fullscreen;
     int multiMonitorMode = MM_ALL_WITH_CONTENT;
 
     // Appearance

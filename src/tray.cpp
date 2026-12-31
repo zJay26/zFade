@@ -131,7 +131,7 @@ void TrayManager::ShowContextMenu(HWND mainHwnd, const FadeEngine& engine) {
     if (!hMenu) return;
 
     bool isVisible = (engine.GetState() == FadeState::FadingIn || engine.GetState() == FadeState::Holding);
-    AppendMenuW(hMenu, MF_STRING, IDM_TOGGLE_FADE, isVisible ? L"隐藏遮罩" : L"立即显示遮罩");
+    AppendMenuW(hMenu, MF_STRING, IDM_TOGGLE_FADE, isVisible ? L"隐藏提醒" : L"立即显示提醒");
     SetMenuDefaultItem(hMenu, IDM_TOGGLE_FADE, FALSE);
 
     UINT autoFlags = MF_STRING | (engine.IsAutoFadeEffectivelyActive() ? MF_CHECKED : MF_UNCHECKED);

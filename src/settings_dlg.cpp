@@ -35,6 +35,7 @@ enum CtrlId : int {
     IDC_SLD_SOUNDVOL = 1117,
     IDC_LBL_SOUNDVOL = 1118,
     IDC_CHK_STARTUP = 1119,
+    IDC_CMB_REMINDER = 1120,
 
     // Tab 1: Appearance
     IDC_SLD_OPACITY = 1201,
@@ -52,6 +53,7 @@ enum CtrlId : int {
     IDC_BTN_BROWSE_BGIMG = 1213,
     IDC_BTN_CLEAR_BGIMG = 1214,
     IDC_CMB_BGIMGMODE = 1215,
+    IDC_LBL_BGHINT = 1216,
 
     // Tab 2: Overlay Content Customization
     IDC_CHK_SHOWCLOCK = 1301,
@@ -303,8 +305,13 @@ void SettingsDialog::BuildUI() {
     // =========================================================================
     AddCtrl(L"BUTTON", L"休息计时规则", BS_GROUPBOX, 0, 10, 8, 526, 198, 0, 0);
 
-    AddCtrl(L"BUTTON", L"启用自动休息提醒（Auto Fade）", BS_AUTOCHECKBOX | WS_TABSTOP, 0,
-            26, 32, 280, 22, IDC_CHK_AUTOFADE, 0);
+    AddCtrl(L"BUTTON", L"启用自动休息提醒", BS_AUTOCHECKBOX | WS_TABSTOP, 0,
+            26, 32, 170, 22, IDC_CHK_AUTOFADE, 0);
+    AddCtrl(L"STATIC", L"提醒方式：", 0, 0, 218, 35, 72, 20, 0, 0);
+    HWND mode = AddCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 0,
+                        292, 31, 230, 110, IDC_CMB_REMINDER, 0);
+    SendMessageW(mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"全屏遮罩（默认）"));
+    SendMessageW(mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"右下角轻量提醒"));
 
     AddCtrl(L"STATIC", L"连续工作间隔：", 0, 0, 26, 64, 104, 20, 0, 0);
     HWND hEdAct = AddCtrl(L"EDIT", L"15", ES_NUMBER | WS_TABSTOP, WS_EX_CLIENTEDGE,
@@ -313,7 +320,7 @@ void SettingsDialog::BuildUI() {
                           0, 0, 0, 0, 0, IDC_UD_ACTIVITY, 0);
     SendMessageW(hUdAct, UDM_SETBUDDY, reinterpret_cast<WPARAM>(hEdAct), 0);
     SendMessageW(hUdAct, UDM_SETRANGE32, 1, 240);
-    AddCtrl(L"STATIC", L"分钟（连续操作电脑满此时长后平滑淡入遮罩）", 0, 0, 204, 64, 322, 20, 0, 0);
+    AddCtrl(L"STATIC", L"分钟（连续工作满此时长后平滑淡入提醒）", 0, 0, 204, 64, 322, 20, 0, 0);
 
     AddCtrl(L"STATIC", L"离开自动重置：", 0, 0, 26, 96, 104, 20, 0, 0);
     HWND hEdIdle = AddCtrl(L"EDIT", L"5", ES_NUMBER | WS_TABSTOP, WS_EX_CLIENTEDGE,
@@ -334,7 +341,7 @@ void SettingsDialog::BuildUI() {
     AddCtrl(L"STATIC", L"秒（仅用于进度条与健康指数，不影响计时重置）", 0, 0, 204, 128, 324, 20, 0, 0);
 
     HWND hNote = AddCtrl(L"STATIC",
-        L"说明：只要操作键鼠导致遮罩渐出关闭，无论停留多久均立即重置完整工作计时，不会短时间内再次弹出。",
+        L"",
         0, 0, 26, 160, 498, 36, IDC_LBL_RESET_NOTE, 0);
     SendMessageW(hNote, WM_SETFONT, reinterpret_cast<WPARAM>(m_hNoteFont), TRUE);
 
@@ -354,10 +361,10 @@ void SettingsDialog::BuildUI() {
 
     AddCtrl(L"STATIC", L"多显示器模式：", 0, 0, 26, 304, 102, 20, 0, 0);
     HWND hCmbMM = AddCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP, 0,
-                          132, 300, 300, 140, IDC_CMB_MULTIMON, 0);
-    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"所有显示器遮罩并显示内容"));
-    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"所有显示器遮罩，仅主屏显示内容"));
-    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"仅主显示器遮罩并显示内容"));
+                          132, 300, 390, 140, IDC_CMB_MULTIMON, 0);
+    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"所有屏幕显示提醒"));
+    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"仅主屏显示内容（全屏模式下副屏显示背景）"));
+    SendMessageW(hCmbMM, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"仅在主屏提醒"));
 
     // Group: Sound & Startup
     AddCtrl(L"BUTTON", L"提示音与系统", BS_GROUPBOX, 0, 10, 346, 526, 94, 0, 0);
@@ -390,7 +397,7 @@ void SettingsDialog::BuildUI() {
     SendMessageW(hSldOp, TBM_SETTICFREQ, 10, 0);
     AddCtrl(L"STATIC", L"85%", 0, 0, 468, 40, 56, 20, IDC_LBL_OPACITY, 1);
 
-    AddCtrl(L"STATIC", L"遮罩背景颜色：", 0, 0, 26, 82, 104, 20, 0, 1);
+    AddCtrl(L"STATIC", L"提醒背景颜色：", 0, 0, 26, 82, 104, 20, 0, 1);
     AddCtrl(L"BUTTON", L"", BS_OWNERDRAW | WS_TABSTOP, 0, 136, 78, 62, 24, IDC_BTN_BGCOLOR_SWATCH, 1);
     AddCtrl(L"BUTTON", L"选择颜色...", WS_TABSTOP, 0, 208, 78, 92, 24, IDC_BTN_BGCOLOR_PICK, 1);
     AddCtrl(L"STATIC", L"#008040", 0, 0, 312, 82, 84, 20, IDC_LBL_BGCOLOR_HEX, 1);
@@ -427,8 +434,7 @@ void SettingsDialog::BuildUI() {
     SendMessageW(hCmbBgMode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"居中 (Center)"));
 
     HWND hBgHint = AddCtrl(L"STATIC",
-        L"提示：选择「填充 (Fill)」会等比放大并铺满整个屏幕，适合壁纸；可点击下方「实时预览遮罩」随时查看实际效果。",
-        0, 0, 26, 342, 494, 36, 0, 1);
+        L"", 0, 0, 26, 342, 494, 36, IDC_LBL_BGHINT, 1);
     SendMessageW(hBgHint, WM_SETFONT, reinterpret_cast<WPARAM>(m_hNoteFont), TRUE);
 
     // =========================================================================
@@ -511,7 +517,7 @@ void SettingsDialog::BuildUI() {
     // =========================================================================
     // Bottom Action Bar (direct children of m_hwnd)
     // =========================================================================
-    AddCtrl(L"BUTTON", L"实时预览遮罩", WS_TABSTOP, 0, 14, 504, 114, 30, IDC_BTN_PREVIEW, -1);
+    AddCtrl(L"BUTTON", L"实时预览提醒", WS_TABSTOP, 0, 14, 504, 114, 30, IDC_BTN_PREVIEW, -1);
     AddCtrl(L"BUTTON", L"恢复默认", WS_TABSTOP, 0, 136, 504, 86, 30, IDC_BTN_RESETDEF, -1);
 
     AddCtrl(L"BUTTON", L"确定", BS_DEFPUSHBUTTON | WS_TABSTOP, 0, 316, 504, 78, 30, IDC_BTN_OK, -1);
@@ -557,7 +563,19 @@ void SettingsDialog::UpdateEnableStates() {
     EnableWindow(FindCtrl(IDC_BTN_TEST_SOUND), soundOn);
     EnableWindow(FindCtrl(IDC_SLD_SOUNDVOL), soundOn);
 
-    bool bgImgOn = IsChecked(FindCtrl(IDC_CHK_BGIMG));
+    const bool corner = SendMessageW(FindCtrl(IDC_CMB_REMINDER), CB_GETCURSEL, 0, 0)
+                        == static_cast<int>(ReminderMode::Corner);
+    SetWindowTextW(FindCtrl(IDC_LBL_RESET_NOTE), corner
+        ? L"小窗不抢焦点，可穿透点击。渐入后操作键鼠即可关闭。仅主屏显示内容时，副屏不会出现小窗。"
+        : L"渐入完成后，操作键鼠即可关闭提醒。关闭自动提醒会重新开始完整的工作计时。");
+    SetWindowTextW(FindCtrl(IDC_LBL_BGHINT), corner
+        ? L"小窗沿用配色、字体和不透明度，显示首行非空文案或随机一行。全屏专属设置会保留。"
+        : L"「填充」会等比放大图片并铺满屏幕。点击「实时预览提醒」即可查看效果。");
+    for (int id : { IDC_CHK_BGIMG, IDC_CHK_TEXTSHADOW, IDC_CHK_SHOWDATE, IDC_CHK_SHOWHEALTH,
+                    IDC_EDT_TEXTSIZE, IDC_CMB_ALIGN, IDC_EDT_OFFSETX, IDC_EDT_OFFSETY }) {
+        EnableWindow(FindCtrl(id), !corner);
+    }
+    bool bgImgOn = !corner && IsChecked(FindCtrl(IDC_CHK_BGIMG));
     EnableWindow(FindCtrl(IDC_CHK_BGRANDOM), bgImgOn);
     EnableWindow(FindCtrl(IDC_EDT_BGIMG), bgImgOn);
     EnableWindow(FindCtrl(IDC_BTN_BROWSE_BGIMG), bgImgOn);
@@ -566,7 +584,7 @@ void SettingsDialog::UpdateEnableStates() {
 
     bool clockOn = IsChecked(FindCtrl(IDC_CHK_SHOWCLOCK));
     EnableWindow(FindCtrl(IDC_CMB_CLOCKFMT), clockOn);
-    EnableWindow(FindCtrl(IDC_EDT_CLOCKSIZE), clockOn);
+    EnableWindow(FindCtrl(IDC_EDT_CLOCKSIZE), !corner && clockOn);
 
     bool textOn = IsChecked(FindCtrl(IDC_CHK_SHOWTEXT));
     EnableWindow(FindCtrl(IDC_EDT_CUSTOMTEXT), textOn);
@@ -584,6 +602,7 @@ void SettingsDialog::PopulateFromConfig(const AppConfig& cfg) {
 
     // Tab 0
     SetChecked(FindCtrl(IDC_CHK_AUTOFADE), cfg.autoFadeEnabled);
+    SendMessageW(FindCtrl(IDC_CMB_REMINDER), CB_SETCURSEL, static_cast<WPARAM>(cfg.reminderMode), 0);
     SetWindowTextW(FindCtrl(IDC_EDT_ACTIVITY), std::to_wstring(cfg.activityTimeoutMin).c_str());
     SetWindowTextW(FindCtrl(IDC_EDT_IDLE), std::to_wstring(cfg.idleTimeoutMin).c_str());
     SetWindowTextW(FindCtrl(IDC_EDT_VALIDBREAK), std::to_wstring(cfg.validBreakSec).c_str());
@@ -672,6 +691,7 @@ AppConfig SettingsDialog::ReadToConfig() const {
 
     // Tab 0
     cfg.autoFadeEnabled = IsChecked(FindCtrl(IDC_CHK_AUTOFADE));
+    cfg.reminderMode = static_cast<ReminderMode>(SendMessageW(FindCtrl(IDC_CMB_REMINDER), CB_GETCURSEL, 0, 0));
     cfg.activityTimeoutMin = ParseIntOr(GetCtrlText(FindCtrl(IDC_EDT_ACTIVITY)), 15);
     cfg.idleTimeoutMin = ParseIntOr(GetCtrlText(FindCtrl(IDC_EDT_IDLE)), 5);
     cfg.validBreakSec = ParseIntOr(GetCtrlText(FindCtrl(IDC_EDT_VALIDBREAK)), 20);
@@ -801,6 +821,36 @@ LRESULT CALLBACK SettingsDialog::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
 
 LRESULT SettingsDialog::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_DPICHANGED: {
+            const UINT dpi = HIWORD(wp);
+            if (!m_hTab || !dpi || dpi == m_dpi) break;
+            // Reuse the DIP layout rather than scaling previously rounded pixels.
+            // Keep even partially typed numbers, e.g. "0." in the fade duration.
+            const AppConfig draft = ReadToConfig();
+            const int focused = GetDlgCtrlID(GetFocus());
+            const int edits[] = { IDC_EDT_ACTIVITY, IDC_EDT_IDLE, IDC_EDT_VALIDBREAK,
+                IDC_EDT_FADEIN, IDC_EDT_FADEOUT, IDC_EDT_CLOCKSIZE, IDC_EDT_TEXTSIZE,
+                IDC_EDT_OFFSETX, IDC_EDT_OFFSETY };
+            std::wstring raw[std::size(edits)];
+            for (size_t i = 0; i < std::size(edits); ++i) raw[i] = GetCtrlText(FindCtrl(edits[i]));
+
+            m_dpi = dpi;
+            const auto& r = *reinterpret_cast<const RECT*>(lp);
+            SetWindowPos(m_hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            SendMessageW(m_hwnd, WM_SETREDRAW, FALSE, 0);
+            m_hTab = nullptr;
+            while (HWND child = GetWindow(m_hwnd, GW_CHILD)) DestroyWindow(child);
+            for (auto& page : m_tabPages) page = nullptr;
+            BuildUI();
+            PopulateFromConfig(draft);
+            for (size_t i = 0; i < std::size(edits); ++i) SetWindowTextW(FindCtrl(edits[i]), raw[i].c_str());
+            SwitchTab(m_currentTab);
+            SendMessageW(m_hwnd, WM_SETREDRAW, TRUE, 0);
+            RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+            if (focused > 0 && GetForegroundWindow() == m_hwnd) SetFocus(FindCtrl(focused));
+            return 0;
+        }
         case WM_NOTIFY: {
             auto* hdr = reinterpret_cast<NMHDR*>(lp);
             if (hdr && hdr->idFrom == IDC_TAB && hdr->code == TCN_SELCHANGE) {
@@ -837,6 +887,9 @@ LRESULT SettingsDialog::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_COMMAND: {
             int id = LOWORD(wp);
             switch (id) {
+                case IDC_CMB_REMINDER:
+                    if (HIWORD(wp) == CBN_SELCHANGE) UpdateEnableStates();
+                    return 0;
                 case IDC_CHK_SOUND:
                 case IDC_CHK_BGIMG:
                 case IDC_CHK_SHOWCLOCK:
@@ -945,8 +998,13 @@ LRESULT SettingsDialog::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             if (m_hFont) { DeleteObject(m_hFont); m_hFont = nullptr; }
             if (m_hNoteFont) { DeleteObject(m_hNoteFont); m_hNoteFont = nullptr; }
             for (int i = 0; i < 3; ++i) m_tabPages[i] = nullptr;
-            m_hwnd = nullptr;
+            m_hTab = nullptr;
             return 0;
+        case WM_NCDESTROY: {
+            HWND window = m_hwnd;
+            m_hwnd = nullptr;
+            return DefWindowProcW(window, msg, wp, lp);
+        }
     }
     return DefWindowProcW(m_hwnd, msg, wp, lp);
 }

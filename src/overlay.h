@@ -10,15 +10,16 @@
 #include <string>
 #include "config.h"
 
+constexpr UINT WM_OVERLAY_DPI_CHANGED = WM_APP + 102;
+
 class OverlayManager {
 public:
     OverlayManager();
     ~OverlayManager();
 
-    bool Initialize(HINSTANCE hInst);
+    bool Initialize(HINSTANCE hInst, HWND eventTarget);
     void Shutdown();
 
-    void OnDisplayChanged();
     void PrepareSession(const AppConfig& cfg, const AppStats& stats, bool pickNewMedia);
     void RenderContent(const AppConfig& cfg, const AppStats& stats, int breakElapsedSec);
     void ShowAll(BYTE initialAlpha);
@@ -33,7 +34,7 @@ private:
         RECT rect{};
         UINT dpi = 96;
         bool isPrimary = false;
-        bool activeInMode = true;
+        HWND eventTarget = nullptr;
 
         // Cached surface bitmaps
         HDC memDC = nullptr;
@@ -46,12 +47,14 @@ private:
         std::unique_ptr<Gdiplus::Bitmap> bgCache;
     };
 
-    void RebuildMonitors();
+    void RebuildMonitors(const AppConfig& cfg);
     void DestroyMonitors();
     void EnsureSurface(MonitorOverlay& m);
     void ReleaseSurface(MonitorOverlay& m);
     void RebuildBackgroundCaches(const AppConfig& cfg);
     void DrawBackgroundToGraphics(Gdiplus::Graphics& g, int w, int h, const AppConfig& cfg, Gdiplus::Image* img);
+    void RenderCorner(Gdiplus::Graphics& g, const MonitorOverlay& m, const AppConfig& cfg,
+                      const AppStats& stats, int breakElapsedSec) const;
     void RenderMonitor(MonitorOverlay& m, const AppConfig& cfg, const AppStats& stats, int breakElapsedSec);
 
     std::wstring PickBackgroundImagePath(const AppConfig& cfg, bool pickNew);
@@ -64,6 +67,7 @@ private:
     static BOOL CALLBACK MonitorEnumProc(HMONITOR hMon, HDC hdc, LPRECT lprc, LPARAM data);
     static UINT QueryMonitorDpi(HMONITOR hMon);
 
+    HWND m_eventTarget = nullptr;
     HINSTANCE m_hInst = nullptr;
     ATOM m_wndClass = 0;
     std::vector<std::unique_ptr<MonitorOverlay>> m_monitors;
@@ -73,13 +77,4 @@ private:
     std::wstring m_lastImagePath;
     std::wstring m_selectedTextTemplate;
     int m_lastRandomLineIdx = -1;
-
-    // Track background cache invalidation key
-    COLORREF m_cachedBgColor = 0;
-    bool m_cachedBgImgEnabled = false;
-    std::wstring m_cachedBgImgPath;
-    int m_cachedBgImgMode = -1;
-    bool m_bgCacheValid = false;
-    bool m_visible = false;
-    BYTE m_lastAlpha = 0;
 };

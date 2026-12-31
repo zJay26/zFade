@@ -166,10 +166,10 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 case IDM_ABOUT: {
                     std::wstring msgText =
-                        L"zFade 1.0.2  by zJay\n"
+                        L"zFade 1.1.0  by zJay\n"
                         L"轻量级 Windows 原生单文件护眼渐隐休息提醒工具\n\n"
-                        L"复刻经典软件 FadeTop 的平滑渐隐体验，并针对以下两点进行增强：\n"
-                        L"• 任意键鼠操作关闭遮罩后一律立即重置完整工作计时，不再短时间内重复弹出\n"
+                        L"支持全屏遮罩和右下角轻量提醒，可在「常规与计时」中切换。\n"
+                        L"• 通过键鼠关闭自动提醒后即重置完整工作计时，不再短时间内重复弹出\n"
                         L"• 完整支持遮罩内容自定义（时钟/日期/多行文案/随机轮播/动态变量/字体排版/背景图）\n\n"
                         L"当前配置文件位置：\n" + ConfigManager::GetConfigPath();
                     MessageBoxW(hwnd, msgText.c_str(), L"关于 zFade", MB_OK | MB_ICONINFORMATION);
@@ -182,11 +182,13 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             break;
         }
 
+        case WM_SETTINGCHANGE:
+            if (wp != SPI_SETWORKAREA) break;
+            [[fallthrough]];
         case WM_DISPLAYCHANGE:
-            app->overlay.OnDisplayChanged();
-            if (app->engine) {
-                app->engine->OnConfigChanged();
-            }
+        case WM_DPICHANGED:
+        case WM_OVERLAY_DPI_CHANGED:
+            if (app->engine) app->engine->OnDisplayChanged();
             return 0;
 
         case WM_WTSSESSION_CHANGE:
@@ -282,7 +284,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
         WTSRegisterSessionNotification(app.mainHwnd, NOTIFY_FOR_THIS_SESSION);
 
-        app.overlay.Initialize(hInst);
+        app.overlay.Initialize(hInst, app.mainHwnd);
         app.engine = std::make_unique<FadeEngine>(app.config, app.stats, app.overlay);
         app.engine->onStateOrIconChanged = [&app]() { app.RefreshTrayStatus(); };
         app.engine->Initialize();

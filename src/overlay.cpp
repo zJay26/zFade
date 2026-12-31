@@ -1,6 +1,5 @@
 #include "overlay.h"
 #include <algorithm>
-#include <tuple>
 #include <random>
 #include <cmath>
 #include <cstdio>
@@ -44,7 +43,8 @@ UINT OverlayManager::QueryMonitorDpi(HMONITOR hMon) {
     return dpi >= 72 ? dpi : 96;
 }
 
-bool OverlayManager::Initialize(HINSTANCE hInst) {
+bool OverlayManager::Initialize(HINSTANCE hInst, HWND eventTarget) {
+    m_eventTarget = eventTarget;
     m_hInst = hInst;
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -56,7 +56,6 @@ bool OverlayManager::Initialize(HINSTANCE hInst) {
     m_wndClass = RegisterClassExW(&wc);
     if (!m_wndClass) return false;
 
-    RebuildMonitors();
     return true;
 }
 
@@ -91,90 +90,82 @@ void OverlayManager::DestroyMonitors() {
         }
     }
     m_monitors.clear();
-    m_bgCacheValid = false;
 }
 
-struct EnumMonCtx {
-    std::vector<std::tuple<RECT, UINT, bool>> list;
+struct MonitorInfo {
+    RECT screen;
+    RECT work;
+    UINT dpi;
+    bool primary;
 };
 
 BOOL CALLBACK OverlayManager::MonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM data) {
-    auto* ctx = reinterpret_cast<EnumMonCtx*>(data);
+    auto& list = *reinterpret_cast<std::vector<MonitorInfo>*>(data);
     MONITORINFO mi{ sizeof(MONITORINFO) };
     if (GetMonitorInfoW(hMon, &mi)) {
-        UINT dpi = QueryMonitorDpi(hMon);
-        bool primary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
-        ctx->list.emplace_back(mi.rcMonitor, dpi, primary);
+        list.push_back({mi.rcMonitor, mi.rcWork, QueryMonitorDpi(hMon),
+                        (mi.dwFlags & MONITORINFOF_PRIMARY) != 0});
     }
     return TRUE;
 }
 
-void OverlayManager::RebuildMonitors() {
+void OverlayManager::RebuildMonitors(const AppConfig& cfg) {
     DestroyMonitors();
-
-    EnumMonCtx ctx;
-    EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&ctx));
-
-    if (ctx.list.empty()) {
-        RECT r{ 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
-        ctx.list.emplace_back(r, 96u, true);
+    std::vector<MonitorInfo> list;
+    EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&list));
+    if (list.empty()) {
+        RECT screen{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        RECT work = screen;
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        list.push_back({screen, work, 96u, true});
     }
 
-    for (const auto& item : ctx.list) {
+    for (const auto& info : list) {
+        if (!ShowsReminder(cfg.reminderMode, cfg.multiMonitorMode, info.primary)) continue;
         auto m = std::make_unique<MonitorOverlay>();
-        m->rect = std::get<0>(item);
-        m->dpi = std::get<1>(item);
-        m->isPrimary = std::get<2>(item);
-
-        int w = m->rect.right - m->rect.left;
-        int h = m->rect.bottom - m->rect.top;
+        m->dpi = info.dpi;
+        m->isPrimary = info.primary;
+        m->eventTarget = m_eventTarget;
+        m->rect = info.screen;
+        if (cfg.reminderMode == ReminderMode::Corner) {
+            const RECT& r = info.work;
+            const auto box = PlaceCorner(r.left, r.top, r.right, r.bottom, m->dpi);
+            m->rect = {box.x, box.y, box.x + box.width, box.y + box.height};
+        }
+        const int w = m->rect.right - m->rect.left;
+        const int h = m->rect.bottom - m->rect.top;
+        if (w <= 0 || h <= 0) continue;
 
         DWORD exStyle = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        m->hwnd = CreateWindowExW(
-            exStyle,
-            kOverlayClassName,
-            L"",
-            WS_POPUP,
-            m->rect.left, m->rect.top, w, h,
-            nullptr, nullptr, m_hInst, m.get());
-
-        if (m->hwnd) {
-            SetLayeredWindowAttributes(m->hwnd, 0, 0, LWA_ALPHA);
-            m_monitors.push_back(std::move(m));
+        m->hwnd = CreateWindowExW(exStyle, kOverlayClassName, L"", WS_POPUP,
+                                  m->rect.left, m->rect.top, w, h,
+                                  nullptr, nullptr, m_hInst, m.get());
+        if (!m->hwnd) continue;
+        SetLayeredWindowAttributes(m->hwnd, 0, 0, LWA_ALPHA);
+        if (cfg.reminderMode == ReminderMode::Corner) {
+            const int d = MulDiv(24, m->dpi, 96);
+            HRGN corners = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+            if (corners && !SetWindowRgn(m->hwnd, corners, FALSE)) DeleteObject(corners);
         }
-    }
-    m_bgCacheValid = false;
-}
-
-void OverlayManager::OnDisplayChanged() {
-    bool wasVisible = m_visible;
-    BYTE alpha = m_lastAlpha;
-    RebuildMonitors();
-    if (wasVisible) {
-        ShowAll(alpha);
+        m_monitors.push_back(std::move(m));
     }
 }
 
 void OverlayManager::EnsureSurface(MonitorOverlay& m) {
-    int w = m.rect.right - m.rect.left;
-    int h = m.rect.bottom - m.rect.top;
-    if (w <= 0 || h <= 0) return;
-    if (m.memDC && m.memBmp && m.bmpW == w && m.bmpH == h) return;
-
-    if (m.memDC) {
-        if (m.oldBmp) SelectObject(m.memDC, m.oldBmp);
-        if (m.memBmp) DeleteObject(m.memBmp);
-        DeleteDC(m.memDC);
-    }
-
+    if (m.memDC) return;
+    const int w = m.rect.right - m.rect.left;
+    const int h = m.rect.bottom - m.rect.top;
     HDC screenDC = GetDC(nullptr);
+    if (!screenDC) return;
     m.memDC = CreateCompatibleDC(screenDC);
-    m.memBmp = CreateCompatibleBitmap(screenDC, w, h);
-    m.oldBmp = static_cast<HBITMAP>(SelectObject(m.memDC, m.memBmp));
+    if (m.memDC) m.memBmp = CreateCompatibleBitmap(screenDC, w, h);
     ReleaseDC(nullptr, screenDC);
+    if (!m.memBmp || !(m.oldBmp = static_cast<HBITMAP>(SelectObject(m.memDC, m.memBmp)))) {
+        ReleaseSurface(m);
+        return;
+    }
     m.bmpW = w;
     m.bmpH = h;
-    m.bgCache.reset();
 }
 
 static bool HasImageExtension(const std::wstring& name) {
@@ -331,22 +322,6 @@ void OverlayManager::DrawBackgroundToGraphics(Graphics& g, int w, int h, const A
 }
 
 void OverlayManager::RebuildBackgroundCaches(const AppConfig& cfg) {
-    bool needsRebuild = !m_bgCacheValid ||
-                        m_cachedBgColor != cfg.bgColor ||
-                        m_cachedBgImgEnabled != cfg.bgImageEnabled ||
-                        m_cachedBgImgPath != m_selectedImagePath ||
-                        m_cachedBgImgMode != cfg.bgImageMode;
-
-    if (!needsRebuild) {
-        for (auto& m : m_monitors) {
-            if (!m->bgCache) {
-                needsRebuild = true;
-                break;
-            }
-        }
-    }
-    if (!needsRebuild) return;
-
     std::unique_ptr<Image> srcImg;
     if (cfg.bgImageEnabled && !m_selectedImagePath.empty()) {
         auto img = std::make_unique<Image>(m_selectedImagePath.c_str());
@@ -362,26 +337,17 @@ void OverlayManager::RebuildBackgroundCaches(const AppConfig& cfg) {
         Graphics g(m->bgCache.get());
         DrawBackgroundToGraphics(g, m->bmpW, m->bmpH, cfg, srcImg.get());
     }
-
-    m_cachedBgColor = cfg.bgColor;
-    m_cachedBgImgEnabled = cfg.bgImageEnabled;
-    m_cachedBgImgPath = m_selectedImagePath;
-    m_cachedBgImgMode = cfg.bgImageMode;
-    m_bgCacheValid = true;
 }
 
 void OverlayManager::PrepareSession(const AppConfig& cfg, const AppStats&, bool pickNewMedia) {
-    m_selectedImagePath = PickBackgroundImagePath(cfg, pickNewMedia);
+    // Only acquire windows for the selected displays, at their final size.
+    RebuildMonitors(cfg);
     m_selectedTextTemplate = PickCustomTextTemplate(cfg, pickNewMedia);
-
-    for (auto& m : m_monitors) {
-        if (cfg.multiMonitorMode == MM_PRIMARY_ONLY) {
-            m->activeInMode = m->isPrimary;
-        } else {
-            m->activeInMode = true;
-        }
+    if (cfg.reminderMode == ReminderMode::Corner) {
+        m_selectedImagePath.clear();
+        return; // No wallpaper I/O, decoding or background bitmap for a card.
     }
-
+    m_selectedImagePath = PickBackgroundImagePath(cfg, pickNewMedia);
     RebuildBackgroundCaches(cfg);
 }
 
@@ -472,6 +438,55 @@ static void AddRoundedRectPath(GraphicsPath& path, REAL x, REAL y, REAL w, REAL 
     path.CloseFigure();
 }
 
+void OverlayManager::RenderCorner(Graphics& g, const MonitorOverlay& m, const AppConfig& cfg,
+                                  const AppStats& stats, int elapsed) const {
+    const REAL w = static_cast<REAL>(m.bmpW);
+    const REAL h = static_cast<REAL>(m.bmpH);
+    const REAL scale = std::min({m.dpi / 96.0f, w / 240.0f, h / 96.0f});
+    const REAL pad = 16.0f * scale;
+    const REAL inner = w - 2.0f * pad;
+    g.Clear(Color(255, GetRValue(cfg.bgColor), GetGValue(cfg.bgColor), GetBValue(cfg.bgColor)));
+    const auto ink = [&](BYTE alpha) {
+        return Color(alpha, GetRValue(cfg.fgColor), GetGValue(cfg.fgColor), GetBValue(cfg.fgColor));
+    };
+    SolidBrush foreground(ink(255)), secondary(ink(220)), track(ink(70));
+    FontFamily family(cfg.fontName.c_str());
+    FontFamily fallback(L"Segoe UI");
+    const auto& face = family.GetLastStatus() == Ok && family.IsStyleAvailable(FontStyleRegular)
+        ? family : fallback;
+    Font caption(&face, 13.0f * scale, FontStyleRegular, UnitPixel);
+    Font body(&face, 17.0f * scale, FontStyleRegular, UnitPixel);
+    StringFormat fmt;
+    fmt.SetFormatFlags(StringFormatFlagsNoWrap);
+    fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+    fmt.SetLineAlignment(StringAlignmentCenter);
+
+    std::wstring label = L"zFade";
+    if (cfg.showClock) label += L"   " + FormatClock(cfg.clockFormat);
+    const REAL timerW = cfg.showBreakTimer ? 104.0f * scale : 0.0f;
+    g.DrawString(label.c_str(), -1, &caption, RectF(pad, 9 * scale, inner - timerW, 24 * scale),
+                 &fmt, &secondary);
+
+    const auto message = CornerMessage(cfg.showCustomText
+        ? ExpandTemplate(m_selectedTextTemplate, cfg, stats, elapsed) : L"");
+    g.DrawString(message.c_str(), -1, &body,
+                 RectF(pad, (cfg.showBreakTimer ? 34 : 40) * scale, inner, 34 * scale),
+                 &fmt, &foreground);
+
+    if (cfg.showBreakTimer) {
+        wchar_t timer[48]{};
+        swprintf_s(timer, L"已休息 %02d:%02d%s", elapsed / 60, elapsed % 60,
+                   elapsed >= cfg.validBreakSec ? L" ✓" : L"");
+        fmt.SetAlignment(StringAlignmentFar);
+        g.DrawString(timer, -1, &caption, RectF(w - pad - timerW, 9 * scale, timerW, 24 * scale),
+                     &fmt, &secondary);
+        const REAL progress = std::min(1.0f, static_cast<REAL>(elapsed) / std::max(1, cfg.validBreakSec));
+        const REAL barY = h - 17.0f * scale;
+        g.FillRectangle(&track, pad, barY, inner, 3.0f * scale);
+        if (progress > 0) g.FillRectangle(&foreground, pad, barY, inner * progress, 3.0f * scale);
+    }
+}
+
 void OverlayManager::RenderMonitor(MonitorOverlay& m, const AppConfig& cfg,
                                    const AppStats& stats, int breakElapsedSec) {
     EnsureSurface(m);
@@ -485,6 +500,11 @@ void OverlayManager::RenderMonitor(MonitorOverlay& m, const AppConfig& cfg,
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
 
+    if (cfg.reminderMode == ReminderMode::Corner) {
+        RenderCorner(g, m, cfg, stats, breakElapsedSec);
+        return;
+    }
+
     // 1. Blit pre-rendered static background
     if (m.bgCache) {
         g.DrawImage(m.bgCache.get(), 0, 0, w, h);
@@ -493,16 +513,7 @@ void OverlayManager::RenderMonitor(MonitorOverlay& m, const AppConfig& cfg,
         g.Clear(bgCol);
     }
 
-    // Decide whether to draw foreground content on this monitor
-    bool drawContent = true;
-    if (cfg.multiMonitorMode == MM_ALL_PRIMARY_CONTENT && !m.isPrimary) {
-        drawContent = false;
-    }
-    if (!drawContent) {
-        InvalidateRect(m.hwnd, nullptr, FALSE);
-        UpdateWindow(m.hwnd);
-        return;
-    }
+    if (cfg.multiMonitorMode == MM_ALL_PRIMARY_CONTENT && !m.isPrimary) return;
 
     // 2. Prepare typography & colors
     Color fgCol(255, GetRValue(cfg.fgColor), GetGValue(cfg.fgColor), GetBValue(cfg.fgColor));
@@ -692,29 +703,19 @@ void OverlayManager::RenderMonitor(MonitorOverlay& m, const AppConfig& cfg,
         curY += it.height;
         if (i + 1 < items.size()) curY += it.gapAfter;
     }
-
-    InvalidateRect(m.hwnd, nullptr, FALSE);
-    UpdateWindow(m.hwnd);
 }
 
 void OverlayManager::RenderContent(const AppConfig& cfg, const AppStats& stats, int breakElapsedSec) {
-    RebuildBackgroundCaches(cfg);
     for (auto& m : m_monitors) {
-        if (m->activeInMode) {
-            RenderMonitor(*m, cfg, stats, breakElapsedSec);
-        }
+        RenderMonitor(*m, cfg, stats, breakElapsedSec);
+        InvalidateRect(m->hwnd, nullptr, FALSE);
+        UpdateWindow(m->hwnd);
     }
 }
 
 void OverlayManager::ShowAll(BYTE initialAlpha) {
-    m_visible = true;
-    m_lastAlpha = initialAlpha;
     for (auto& m : m_monitors) {
-        if (!m->hwnd) continue;
-        if (!m->activeInMode) {
-            ShowWindow(m->hwnd, SW_HIDE);
-            continue;
-        }
+        if (!m->memBmp) continue;
         SetLayeredWindowAttributes(m->hwnd, 0, initialAlpha, LWA_ALPHA);
         int w = m->rect.right - m->rect.left;
         int h = m->rect.bottom - m->rect.top;
@@ -724,25 +725,13 @@ void OverlayManager::ShowAll(BYTE initialAlpha) {
 }
 
 void OverlayManager::SetAlpha(BYTE alpha) {
-    m_lastAlpha = alpha;
     for (auto& m : m_monitors) {
-        if (m->hwnd && m->activeInMode) {
-            SetLayeredWindowAttributes(m->hwnd, 0, alpha, LWA_ALPHA);
-        }
+        SetLayeredWindowAttributes(m->hwnd, 0, alpha, LWA_ALPHA);
     }
 }
 
 void OverlayManager::HideAll() {
-    m_visible = false;
-    m_lastAlpha = 0;
-    for (auto& m : m_monitors) {
-        if (m->hwnd) {
-            SetLayeredWindowAttributes(m->hwnd, 0, 0, LWA_ALPHA);
-            ShowWindow(m->hwnd, SW_HIDE);
-        }
-        ReleaseSurface(*m);
-    }
-    m_bgCacheValid = false;
+    DestroyMonitors();
 }
 
 bool OverlayManager::IsOverlayWindow(HWND hwnd) const {
@@ -761,6 +750,12 @@ LRESULT CALLBACK OverlayManager::OverlayWndProc(HWND hwnd, UINT msg, WPARAM wp, 
 
     auto* m = reinterpret_cast<MonitorOverlay*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     switch (msg) {
+        case WM_DPICHANGED:
+            // Re-enumerate after dispatch, never destroy this HWND inside its own DPI callback.
+            if (m && m->eventTarget && HIWORD(wp) != m->dpi) {
+                PostMessageW(m->eventTarget, WM_OVERLAY_DPI_CHANGED, 0, 0);
+            }
+            return 0;
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
