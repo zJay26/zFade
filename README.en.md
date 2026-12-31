@@ -11,7 +11,7 @@
 <h1 align="center">zFade</h1>
 
 <p align="center"><strong>Take gentle screen breaks without jarring popups, forced lockouts, or nagging re-triggers a minute later.</strong></p>
-<p align="center">zFade is a free, open-source, single-file native Windows break reminder (~550 KB, zero external dependencies). Inspired by classic FadeTop, it delivers smooth translucent screen fading with full timer resets on dismissal and rich customizable overlay content.</p>
+<p align="center">zFade is a free, open-source, single-file native Windows break reminder (~575 KiB, zero external dependencies). Choose a full-screen fade or a small bottom-right card. Dismissing an automatic reminder resets the work interval.</p>
 <p align="center"><em>轻量级 Windows 原生单文件渐隐护眼休息提醒工具。</em></p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe"><strong>Download for Windows</strong></a>
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.1.0/zFade.exe"><strong>Download for Windows</strong></a>
   ·
   <a href="#demo">Demo</a>
   ·
@@ -32,14 +32,14 @@
 </p>
 
 > [!WARNING]
-> The `v1.0.2` Windows executable is not commercially code-signed. Windows may show an “Unknown publisher” or SmartScreen warning. Download only from this repository's Releases page and verify the SHA-256 hash published there; see [First launch on Windows](#first-launch-on-windows).
+> The `v1.1.0` Windows executable is not commercially code-signed. Windows may show an “Unknown publisher” or SmartScreen warning. Download only from this repository's Releases page and verify the SHA-256 hash published there; see [First launch on Windows](#first-launch-on-windows).
 
 ## The problems zFade is built for
 
 - **No harsh popups or forced lockouts.** Instead of stealing focus or locking your desktop, zFade smoothly fades a translucent overlay across your screen(s).
 - **No nagging 1-minute re-triggers.** Classic FadeTop re-prompts about a minute later if you dismiss a break early. zFade finishes its smooth fade-in and, once dismissed by keyboard or mouse input, **unconditionally resets the full work interval** regardless of how long the overlay stayed on screen.
 - **No editing raw XML just to customize your break screen.** Toggle clocks, dates, multi-line messages, rotating random quotes, dynamic placeholders, fonts, 9-grid alignment, colors, and wallpapers directly from a clean native dialog with instant live preview.
-- **No bloated runtimes for a tray utility.** Written in pure C++17 + Win32 / GDI+ with static CRT linking: one portable ~550 KB `.exe`, ~2 MB private memory while idle, zero external DLLs.
+- **No bloated runtimes for a tray utility.** Written in pure C++17 + Win32 / GDI+ with static CRT linking: one portable ~575 KiB `.exe`, no overlay bitmaps while idle, zero third-party DLLs.
 
 ## Who it is for
 
@@ -70,23 +70,38 @@
 
 ## Download
 
-Current version: `1.0.2`. Supported platform: Windows 10/11 x64 (portable single-file `.exe`).
+Current version: `1.1.0`. Supported platform: Windows 10/11 x64 (portable single-file `.exe`).
 
 <p align="center">
-  <a href="https://github.com/zJay26/zFade/releases/download/v1.0.2/zFade.exe">
+  <a href="https://github.com/zJay26/zFade/releases/download/v1.1.0/zFade.exe">
     <img src="https://img.shields.io/badge/Download_zFade_for_Windows-063B43?style=for-the-badge&logo=windows&logoColor=white" alt="Download zFade for Windows" />
   </a>
 </p>
 
-- [Read v1.0.2 release notes & SHA-256 checksum](https://github.com/zJay26/zFade/releases/tag/v1.0.2)
+- [Read v1.1.0 release notes & SHA-256 checksum](https://github.com/zJay26/zFade/releases/tag/v1.1.0)
 - [Browse all releases](https://github.com/zJay26/zFade/releases)
 - [Read CHANGELOG.md](./CHANGELOG.md)
 
 ## Get started in three steps
 
 1. Download `zFade.exe` to any folder and double-click to launch (first run opens Settings; subsequent launches start quietly in the system tray).
-2. Configure your work interval, fade colors or wallpaper, and custom overlay text—click **Live Preview** at the bottom left anytime to see the real full-screen effect without disturbing your timer.
+2. Choose a reminder style and work interval under **General & timing**. Click **Live Preview** to try your changes before saving.
 3. Click **OK** to save. Left-click the **Z-eye** tray icon to toggle the overlay manually, or right-click to pause temporarily, reset the timer, or toggle launch at Windows startup.
+
+## v1.1.0 · Bottom-right reminder
+
+Open **设置 → 常规与计时 → 提醒方式** (Settings → General & timing → Reminder style), select **右下角轻量提醒** and click **应用** (Apply). The card allows clicks through and leaves focus in your app. Resume typing or move the mouse after fade-in to dismiss it. Left-clicking the tray icon hides it immediately, even during a fade.
+
+| Display setting | Fullscreen | Bottom-right |
+| --- | --- | --- |
+| All displays | Background and content on each display | One card per display |
+| Content on primary | Background only on secondary displays | One card on primary |
+| Primary only | Full overlay on primary only | One card on primary |
+
+- Cards scale to each monitor's DPI and stay inside its work area, clear of the taskbar. The 320 × 96 DIP card has a 16 DIP inset and shrinks on small displays.
+- Colors, opacity, font family, clock format, break timer and progress carry over. The card shows the first non-empty line or a random line, supports placeholders and truncates long text. Empty or disabled messages use a short default reminder.
+- Wallpaper loading is skipped. Use `{date}` or `{health}` in the message to include those values. Fullscreen font sizes, alignment, offsets and background settings are preserved.
+- In the `[General]` section of `zFade.ini`, `reminder_mode=1` selects the card. A zero, missing or invalid value keeps the original fullscreen mode.
 
 ## Comparison with classic FadeTop
 
@@ -195,6 +210,12 @@ build.bat
 ```
 
 `build.bat` compiles with `/std:c++17 /O2 /GL /MT /W4` and links with `/LTCG /OPT:REF /OPT:ICF`, outputting a standalone `zFade.exe` in the repository root.
+
+### Regression tests
+
+Run `build.bat test` to build the release binary and run layout and Win32 tests in an isolated folder. The tests briefly show the real settings and overlay windows. They simulate time and input to verify preview, dismissal, timer resets and stats. For a physical multi-monitor check, move Settings across displays with different scaling and change the taskbar position, scaling or display connections during preview.
+
+Windows CI builds and tests pushes to `main` and pull requests. To publish, the final commit message pushed to `main` must be exactly `release: vX.Y.Z` and match the executable version and changelog. The workflow publishes the tested binary with its SHA-256 checksum.
 
 ### Project layout
 
