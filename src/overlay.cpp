@@ -160,7 +160,8 @@ void OverlayManager::EnsureSurface(MonitorOverlay& m) {
     m.memDC = CreateCompatibleDC(screenDC);
     if (m.memDC) m.memBmp = CreateCompatibleBitmap(screenDC, w, h);
     ReleaseDC(nullptr, screenDC);
-    if (!m.memBmp || !(m.oldBmp = static_cast<HBITMAP>(SelectObject(m.memDC, m.memBmp)))) {
+    if (m.memBmp) m.oldBmp = static_cast<HBITMAP>(SelectObject(m.memDC, m.memBmp));
+    if (!m.oldBmp) {
         ReleaseSurface(m);
         return;
     }
@@ -345,6 +346,7 @@ void OverlayManager::PrepareSession(const AppConfig& cfg, const AppStats&, bool 
     m_selectedTextTemplate = PickCustomTextTemplate(cfg, pickNewMedia);
     if (cfg.reminderMode == ReminderMode::Corner) {
         m_selectedImagePath.clear();
+        m_selectedTextTemplate = CornerMessage(m_selectedTextTemplate);
         return; // No wallpaper I/O, decoding or background bitmap for a card.
     }
     m_selectedImagePath = PickBackgroundImagePath(cfg, pickNewMedia);
@@ -404,6 +406,7 @@ static void ReplaceAll(std::wstring& str, const std::wstring& from, const std::w
 
 std::wstring OverlayManager::ExpandTemplate(const std::wstring& tpl, const AppConfig& cfg,
                                             const AppStats& stats, int breakElapsedSec) const {
+    if (tpl.find_first_of(L"{%") == std::wstring::npos) return tpl;
     std::wstring out = tpl;
     wchar_t elapsedBuf[32]{};
     swprintf_s(elapsedBuf, L"%02d:%02d", breakElapsedSec / 60, breakElapsedSec % 60);
@@ -467,8 +470,8 @@ void OverlayManager::RenderCorner(Graphics& g, const MonitorOverlay& m, const Ap
     g.DrawString(label.c_str(), -1, &caption, RectF(pad, 9 * scale, inner - timerW, 24 * scale),
                  &fmt, &secondary);
 
-    const auto message = CornerMessage(cfg.showCustomText
-        ? ExpandTemplate(m_selectedTextTemplate, cfg, stats, elapsed) : L"");
+    const auto message = cfg.showCustomText
+        ? ExpandTemplate(m_selectedTextTemplate, cfg, stats, elapsed) : CornerMessage(L"");
     g.DrawString(message.c_str(), -1, &body,
                  RectF(pad, (cfg.showBreakTimer ? 34 : 40) * scale, inner, 34 * scale),
                  &fmt, &foreground);
@@ -758,6 +761,11 @@ LRESULT CALLBACK OverlayManager::OverlayWndProc(HWND hwnd, UINT msg, WPARAM wp, 
             return 0;
         case WM_ERASEBKGND:
             return 1;
+        case WM_PRINTCLIENT:
+            if (m && m->memDC && wp) {
+                BitBlt(reinterpret_cast<HDC>(wp), 0, 0, m->bmpW, m->bmpH, m->memDC, 0, 0, SRCCOPY);
+            }
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps{};
             HDC hdc = BeginPaint(hwnd, &ps);

@@ -34,6 +34,9 @@ echo [3/3] Build succeeded!
 for %%F in (zFade.exe) do echo Output: %%~fF (%%~zF bytes)
 
 if /i not "%~1"=="test" exit /b 0
+mt.exe -nologo -inputresource:zFade.exe;#1 -out:build\release.manifest || exit /b 1
+findstr /C:"PerMonitorV2" build\release.manifest >nul || exit /b 1
+echo PASS: PerMonitorV2 manifest in zFade.exe
 set "TESTDIR=build\test-%RANDOM%-%RANDOM%"
 mkdir "%TESTDIR%" || exit /b 1
 set "TESTFLAGS=/nologo /std:c++17 /MT /EHsc /utf-8 /W4 /UNDEBUG /DUNICODE /D_UNICODE"

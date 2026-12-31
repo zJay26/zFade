@@ -139,6 +139,34 @@ static BYTE CheckWindow(ReminderMode mode) {
     return alpha;
 }
 
+// Read only our own backing bitmap, independent of the runner's desktop.
+static void CheckCardPixels(COLORREF background) {
+    HWND window = Windows().at(0);
+    RECT r{};
+    assert(GetClientRect(window, &r));
+    HDC screen = GetDC(nullptr);
+    HDC copy = CreateCompatibleDC(screen);
+    HBITMAP image = CreateCompatibleBitmap(screen, r.right, r.bottom);
+    HGDIOBJ previous = SelectObject(copy, image);
+    ReleaseDC(nullptr, screen);
+    SendMessageW(window, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(copy), PRF_CLIENT);
+    assert(GetPixel(copy, 0, 0) == background);
+    auto hasInk = [&](int top, int bottom) {
+        for (int y = MulDiv(top, r.bottom, 96); y < MulDiv(bottom, r.bottom, 96); ++y) {
+            for (int x = 0; x < r.right; ++x) {
+                const COLORREF color = GetPixel(copy, x, y);
+                if (color != CLR_INVALID && color != background) return true;
+            }
+        }
+        return false;
+    };
+    assert(hasInk(9, 33) && hasInk(34, 68) && hasInk(77, 84));
+    SelectObject(copy, previous);
+    DeleteObject(image);
+    DeleteDC(copy);
+    std::cout << "PASS: rendered card header, message and progress bar\n";
+}
+
 static void TestEngine(HINSTANCE instance) {
     AppConfig cfg;
     cfg.activityTimeoutMin = 1;
@@ -169,6 +197,7 @@ static void TestEngine(HINSTANCE instance) {
     assert(engine.GetState() == FadeState::FadingIn);
     const BYTE alpha = CheckWindow(ReminderMode::Corner);
     assert(alpha > 0 && alpha < 217);
+    CheckCardPixels(cfg.bgColor);
     engine.OnDisplayChanged();
     assert(CheckWindow(ReminderMode::Corner) == alpha);
     step(500);
@@ -205,13 +234,20 @@ static void TestEngine(HINSTANCE instance) {
     engine.ToggleFadeFromTray();
     assert(Windows().empty() && engine.GetRemainingWorkSeconds() == 60 && stats.breakTrail == "01");
 
-    for (int i = 0; i < 12; ++i) {
+    const DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    const DWORD user = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+    for (int i = 0; i < 20; ++i) {
         engine.ToggleManualFade();
         step(1000);
         engine.OnSessionLock(true);
         assert(Windows().empty());
         engine.OnSessionLock(false);
     }
+    const DWORD gdiAfter = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    const DWORD userAfter = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+    std::cout << "20 cycles: GDI " << gdi << " -> " << gdiAfter
+              << ", USER " << user << " -> " << userAfter << "\n";
+    assert(gdiAfter <= gdi + 2 && userAfter <= user + 2);
     engine.ToggleManualFade();
     engine.OnPowerResume();
     assert(Windows().empty() && stats.breakTrail == "01");
@@ -230,6 +266,8 @@ int main() {
     ULONG_PTR token = 0;
     Gdiplus::GdiplusStartupInput startup;
     assert(Gdiplus::GdiplusStartup(&token, &startup, nullptr) == Gdiplus::Ok);
+    assert(AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(),
+                                       DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
     TestSettings(GetModuleHandleW(nullptr));
     TestEngine(GetModuleHandleW(nullptr));
     Gdiplus::GdiplusShutdown(token);
